@@ -114,3 +114,19 @@ stages:
     metrics:
       - reports/model_registry.json:
           cache: false
+
+  extra_metrics:
+    cmd: uv run python -m src.models.compute_extra_metrics
+    deps:
+      - data/processed/val.parquet
+      - data/processed/test.parquet
+      - data/processed/feature_spec.json
+      - models/
+      - src/models/compute_extra_metrics.py
+      - src/models/extra_metrics.py
+    params:
+      - train
+      - featurize
+    metrics:
+      - reports/extra_metrics.json:
+          cache: false

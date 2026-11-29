@@ -123,6 +123,46 @@ def test_models_page_numbers_match_test_metrics_json():
         assert row["test_mae"] == pytest.approx(expected_test_mae, abs=0.01)
 
 
+def test_models_comparison_includes_extra_metrics_matching_report():
+    models_data = json.loads((DATA_DIR / "models.json").read_text())
+    extra_metrics_path = PROJECT_ROOT / "reports" / "extra_metrics.json"
+    if not extra_metrics_path.exists():
+        pytest.skip("reports/extra_metrics.json not present")
+    extra_metrics = json.loads(extra_metrics_path.read_text())
+    extra_by_model = {m["model"]: m for m in extra_metrics["models"]}
+
+    assert models_data["extra_metric_keys"] == ["rmse", "r2", "median_abs_error", "p90_abs_error", "wape", "mean_error"]
+    assert len(models_data["comparison"]) == 7
+
+    for row in models_data["comparison"]:
+        expected = extra_by_model[row["model"]]
+        for key in models_data["extra_metric_keys"]:
+            assert row[f"val_{key}"] == pytest.approx(expected["validation"][key], abs=0.01)
+            assert row[f"test_{key}"] == pytest.approx(expected["test"][key], abs=0.01)
+
+
+def test_models_json_build_is_deterministic():
+    from scripts.build_site_data import build_models
+
+    train_metrics = json.loads((PROJECT_ROOT / "reports" / "train_metrics.json").read_text())
+    test_metrics = json.loads((PROJECT_ROOT / "reports" / "test_metrics.json").read_text())
+    quality_gate = json.loads((PROJECT_ROOT / "reports" / "quality_gate.json").read_text())
+    feature_spec = json.loads((PROJECT_ROOT / "data" / "processed" / "feature_spec.json").read_text())
+    extra_metrics_path = PROJECT_ROOT / "reports" / "extra_metrics.json"
+    if not extra_metrics_path.exists():
+        pytest.skip("reports/extra_metrics.json not present")
+    extra_metrics = json.loads(extra_metrics_path.read_text())
+
+    import pandas as pd
+
+    test_df = pd.read_parquet(PROJECT_ROOT / "data" / "processed" / "test.parquet")
+    feature_cols = feature_spec["categorical_features"] + feature_spec["numeric_features"]
+
+    first = build_models(train_metrics, test_metrics, quality_gate, test_df, feature_cols, extra_metrics)
+    second = build_models(train_metrics, test_metrics, quality_gate, test_df, feature_cols, extra_metrics)
+    assert json.dumps(first["comparison"]) == json.dumps(second["comparison"])
+
+
 def test_pipeline_quality_gate_matches_report():
     pipeline_data = json.loads((DATA_DIR / "pipeline.json").read_text())
     quality_gate = json.loads((PROJECT_ROOT / "reports" / "quality_gate.json").read_text())

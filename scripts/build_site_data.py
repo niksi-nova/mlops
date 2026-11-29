@@ -240,20 +240,31 @@ def build_data_overview(
     }
 
 
-def build_models(train_metrics: dict, test_metrics: dict, quality_gate: dict, test_df: pd.DataFrame, feature_cols: list[str]) -> dict:
+EXTRA_METRIC_KEYS = ("rmse", "r2", "median_abs_error", "p90_abs_error", "wape", "mean_error")
+
+
+def build_models(
+    train_metrics: dict, test_metrics: dict, quality_gate: dict, test_df: pd.DataFrame, feature_cols: list[str],
+    extra_metrics: dict | None = None,
+) -> dict:
     model_names = list(train_metrics["models"].keys())
+    extra_by_model = {m["model"]: m for m in extra_metrics["models"]} if extra_metrics else {}
     comparison = []
     for name in model_names:
         val = train_metrics["models"][name]
         test = test_metrics["models"].get(name, {})
-        comparison.append(
-            {
-                "model": name,
-                "val_mae": round(val["val_mae"], 2),
-                "test_mae": round(test.get("mae", val["val_mae"]), 2),
-                "drift_pct": round((test.get("mae", val["val_mae"]) - val["val_mae"]) / val["val_mae"] * 100, 1),
-            }
-        )
+        row = {
+            "model": name,
+            "val_mae": round(val["val_mae"], 2),
+            "test_mae": round(test.get("mae", val["val_mae"]), 2),
+            "drift_pct": round((test.get("mae", val["val_mae"]) - val["val_mae"]) / val["val_mae"] * 100, 1),
+        }
+        extra = extra_by_model.get(name)
+        if extra:
+            for key in EXTRA_METRIC_KEYS:
+                row[f"val_{key}"] = round(extra["validation"][key], 3)
+                row[f"test_{key}"] = round(extra["test"][key], 3)
+        comparison.append(row)
 
     best = test_metrics["best_model"]
     best_baseline = test_metrics["best_baseline"]
@@ -318,6 +329,7 @@ def build_models(train_metrics: dict, test_metrics: dict, quality_gate: dict, te
         "mae_by_has_prev_bus": quality_gate["has_prev_bus_slices"],
         "test_mae_best_model": round(best_mae, 2),
         "generalisation_gap_pct": round(test_metrics["generalisation_gap_pct"], 2),
+        "extra_metric_keys": list(EXTRA_METRIC_KEYS) if extra_metrics else [],
     }
 
 
@@ -450,6 +462,8 @@ def main() -> int:
     segments_report = _load_json(REPORTS / "segments_report.json")
     validation = _load_json(REPORTS / "validation_report.json")
     featurize_report = _load_json(REPORTS / "featurize_report.json")
+    extra_metrics_path = REPORTS / "extra_metrics.json"
+    extra_metrics = _load_json(extra_metrics_path) if extra_metrics_path.exists() else None
 
     routes_meta, lookup_files = build_routes_and_lookup(test_df, feature_spec)
 
@@ -461,7 +475,7 @@ def main() -> int:
         "presets.json": build_presets(test_df, feature_cols),
         "trips.json": build_trip_examples(test_df, feature_cols),
         "data_overview.json": build_data_overview(train_df, cleaning, segments_report, validation, featurize_report),
-        "models.json": build_models(train_metrics, test_metrics, quality_gate, test_df, feature_cols),
+        "models.json": build_models(train_metrics, test_metrics, quality_gate, test_df, feature_cols, extra_metrics),
         "pipeline.json": build_pipeline(
             quality_gate, model_registry, approvals, dvc_yaml, test_count=_count_test_functions()
         ),

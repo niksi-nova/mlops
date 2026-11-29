@@ -220,6 +220,14 @@ details.data-table-toggle table { font-family: var(--font-num); font-size: 0.78r
 details.data-table-toggle th, details.data-table-toggle td { border: var(--rule-faint); padding: 3px 6px; text-align: right; }
 details.data-table-toggle th:first-child, details.data-table-toggle td:first-child { text-align: left; }
 
+/* Compact all-models-all-metrics table: scrolls sideways rather than
+   clipping or wrapping on narrow screens. */
+.table-scroll { overflow-x: auto; margin-top: 6px; -webkit-overflow-scrolling: touch; }
+.table-scroll table { font-family: var(--font-num); font-size: 0.78rem; border-collapse: collapse; white-space: nowrap; }
+.table-scroll th, .table-scroll td { border: var(--rule-faint); padding: 3px 8px; text-align: right; }
+.table-scroll th:first-child, .table-scroll td:first-child { text-align: left; position: sticky; left: 0; background: var(--paper, #fff); }
+.table-scroll tr.best td { font-weight: 700; }
+
 /* ---------- Form controls ---------- */
 
 label { font-weight: 700; font-size: 0.85rem; display: block; margin-bottom: 4px; }

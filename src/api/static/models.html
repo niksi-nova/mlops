@@ -52,6 +52,12 @@
     </div>
   </div>
 
+  <div class="panel">
+    <h2>All metrics, all 7 models</h2>
+    <p class="chart-caption">MAE stays the primary metric (seconds, matches the L1 training objective, used by the quality gate). RMSE/R2 penalise large errors; median/P90 absolute error show typical vs. worst-case error; WAPE is a relative error; mean error is the model's bias (+ = over-predicts, - = under-predicts). Scroll sideways on narrow screens.</p>
+    <div class="table-scroll" id="full-metrics-table"></div>
+  </div>
+
   <div class="grid-2">
     <div class="panel">
       <h2>Residuals</h2>

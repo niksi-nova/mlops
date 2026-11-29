@@ -7,6 +7,7 @@ Use the workspace for `anikaub20-rv-college/delhi-bus-delay`. The panel fields b
 3. **4:00–6:00 · Sweep.** Open **Sweeps** → `7rcgds9b` → **Parameter importance**. Select `val_mae` as the objective if the panel prompts for a metric. Show **Parallel coordinates** alongside it to explain the relationship among settings. The sweep minimizes validation MAE. [Verified sweep](https://forge.coreweave.com/wandb/anikaub20-rv-college/delhi-bus-delay/sweeps/7rcgds9b)
 4. **6:00–9:00 · Drift replay.** Select `drift-demo-simulated` (run `4t0vffa3`, job type `monitoring`). Add two **Line plot** panels. Set X to `window_idx` and select the Y fields from the table below. Keep the clean control visible and label the perturbations **SIMULATED**. The run logged no custom charts. Open `status_table` to see all 40 scenario windows, or open `drift_report_html` for the rendered replay. [Monitoring run](https://forge.coreweave.com/wandb/anikaub20-rv-college/delhi-bus-delay/runs/4t0vffa3)
 5. **9:00–10:00 · Registry.** In the app navigation, select **Registry**, open the model registry and search for the `delhi-bus-delay-model` collection. Open **Versions** → `v0` and read its aliases and linked source artifact. The API returned `candidate`, `staging`, `latest` and `production` on collection `v0`, linked to `delhi-lightgbm_l1:v2`. [Verified ledger](../reports/version_ledger.json)
+6. **10:00–12:00 · Extra metrics (Phase 3).** Open run `byv73idy` (job type `evaluation-extra`, name `extra-metrics-all-models`) - this is a reporting-only run, it does not retrain or touch any alias/artifact. Add a **Bar plot** panel reading `<model>/test_rmse` and a second reading `<model>/test_r2` across the 7 `<model>/...` prefixes below. Open `extra_metrics_table` (logged as a W&B Table, 7 rows x 18 columns) for the full validation+test breakdown per model. [Extra-metrics run](https://forge.coreweave.com/wandb/anikaub20-rv-college/delhi-bus-delay/runs/byv73idy)
 
 ## Model comparison fields
 
@@ -17,6 +18,40 @@ Use the workspace for `anikaub20-rv-college/delhi-bus-delay`. The panel fields b
 - `test_random_forest_mae`
 - `test_lightgbm_l2_mae`
 - `test_lightgbm_l1_mae`
+
+## Extra-metrics run fields (verified via the W&B API, run `byv73idy`)
+
+`extra_metrics_table` is a W&B Table with 7 rows (one per model) and 18
+columns: `model`, `family`, then `val_<metric>` and `test_<metric>` for
+each of `mae, rmse, r2, median_abs_error, p90_abs_error, wape, mean_error,
+within_60s_pct`.
+
+For each of the 7 models (`global_median`, `typical_baseline`,
+`recent_buses_baseline`, `ridge`, `random_forest`, `lightgbm_l2`,
+`lightgbm_l1`), the run's summary has:
+
+```text
+<model>/val_mae
+<model>/val_rmse
+<model>/val_r2
+<model>/val_median_abs_error
+<model>/val_p90_abs_error
+<model>/val_wape
+<model>/val_mean_error
+<model>/val_within_60s_pct
+<model>/test_mae
+<model>/test_rmse
+<model>/test_r2
+<model>/test_median_abs_error
+<model>/test_p90_abs_error
+<model>/test_wape
+<model>/test_mean_error
+<model>/test_within_60s_pct
+```
+
+(e.g. `lightgbm_l1/test_rmse = 79.4497`, `lightgbm_l1/test_r2 = 0.6622`),
+124 summary keys total (8 metrics x 2 splits x 7 models + `extra_metrics_table`
++ `generated_at` + `ranking` + wandb-internal keys).
 
 ## Drift panel fields
 
