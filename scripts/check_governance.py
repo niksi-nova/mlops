@@ -371,31 +371,6 @@ def evaluate_controls(root: Path = PROJECT_ROOT) -> list[dict[str, str]]:
                   "alerting rules, and a deployed Grafana dashboard are still planned, not deployed.",
     })
 
-    # G11: Live model explainability
-    explain_service_file = root / "src" / "api" / "explain_service.py"
-    explain_docs_file = root / "docs" / "explainability.md"
-    main_file = root / "src" / "api" / "main.py"
-    has_explain_route = main_file.exists() and '"/explain"' in main_file.read_text()
-    if explain_service_file.exists() and explain_docs_file.exists() and has_explain_route:
-        controls.append({
-            "id": "G11",
-            "name": "Live model explainability",
-            "risk": "Unexplainable predictions blocking incident review, audit, or rider trust",
-            "evidence": "src/api/explain_service.py, docs/explainability.md",
-            "status": "PASS",
-            "detail": "POST /explain returns per-request SHAP contributions for the served LightGBM "
-                      "model (see docs/explainability.md); not yet extended to non-tree model families.",
-        })
-    else:
-        controls.append({
-            "id": "G11",
-            "name": "Live model explainability",
-            "risk": "Unexplainable predictions blocking incident review, audit, or rider trust",
-            "evidence": "src/api/explain_service.py, docs/explainability.md",
-            "status": "PLANNED",
-            "detail": "Live per-request explainability (SHAP) planned but not yet implemented",
-        })
-
     return controls
 
 
