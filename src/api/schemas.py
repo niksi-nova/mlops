@@ -89,3 +89,25 @@ class BatchRequest(BaseModel):
 
 class BatchResponse(BaseModel):
     predictions: list[PredictionResponse]
+
+
+class FeatureContribution(BaseModel):
+    feature: str = Field(..., description="Feature name")
+    value: float | int | str = Field(..., description="This request's value for the feature")
+    shap_s: float = Field(
+        ..., description="This feature's signed contribution to the prediction, in seconds"
+    )
+
+
+class ExplainResponse(BaseModel):
+    predicted_travel_time_s: float = Field(..., description="Predicted segment travel time in seconds")
+    base_value_s: float = Field(
+        ...,
+        description="The model's average prediction over its background data, before this row's own feature effects are added",
+    )
+    contributions: list[FeatureContribution] = Field(
+        ..., description="One entry per feature, sorted by |shap_s| descending"
+    )
+    model_alias: str = Field(..., description="Registry alias the model was loaded from (e.g. 'production')")
+    model_version: str = Field(..., description="Registry version of the model used")
+    request_id: str = Field(..., description="Unique identifier for this request")

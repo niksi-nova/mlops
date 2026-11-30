@@ -104,6 +104,16 @@ class ModelService:
             self._model = None
             self._load_error = None
 
+    def raw_model(self) -> Any:
+        """The underlying predictive model object (e.g. the LGBMRegressor
+        inside a ProductionModel wrapper), for callers - like
+        src.api.explain_service - that need the actual model rather than
+        the wrapper. Falls back to the loaded object itself if it has no
+        `.model` attribute (e.g. a bare fake model injected in tests)."""
+        if self._model is None:
+            raise RuntimeError("Model is not loaded")
+        return getattr(self._model, "model", self._model)
+
     def predict(self, df: pd.DataFrame) -> Any:
         if self._model is None:
             raise RuntimeError("Model is not loaded")
