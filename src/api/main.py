@@ -15,9 +15,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
 from src.api.model_service import model_service
 from src.api.schemas import BatchRequest, BatchResponse, PredictionRequest, PredictionResponse
@@ -34,11 +35,33 @@ logger = logging.getLogger("delhi_bus_delay_api")
 # reports a negative travel time to a caller.
 MIN_RETURNED_PREDICTION_S = 0.0
 
+# Prometheus metrics. Module-level singletons (registered once, at import
+# time, on the default registry) - the usual prometheus_client pattern.
+PREDICTIONS_TOTAL = Counter(
+    "predictions_total", "Total number of individual predictions served", ["endpoint"]
+)
+REQUEST_LATENCY_SECONDS = Histogram(
+    "request_latency_seconds", "Request latency in seconds, for the prediction endpoints", ["endpoint"]
+)
+PREDICTED_TRAVEL_TIME_SECONDS = Histogram(
+    "predicted_travel_time_seconds", "Predicted travel_time_s values returned to callers",
+    ["endpoint"], buckets=(10, 20, 30, 45, 60, 90, 120, 180, 300, 600, float("inf")),
+)
+MODEL_INFO = Gauge(
+    "model_info", "Currently loaded model (always 1; alias/version identify which)",
+    ["model_alias", "model_version"],
+)
+
+# Path -> the "single"/"batch" label used by all of the above.
+_METRICS_ENDPOINT_LABELS = {"/predict": "single", "/predict/batch": "batch"}
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
         model_service.load()
+        info = model_service.info()
+        MODEL_INFO.labels(model_alias=str(info["alias"]), model_version=str(info["version"])).set(1)
         logger.info('{"event": "startup", "model_loaded": true}')
     except Exception:
         logger.error(
@@ -119,6 +142,9 @@ async def log_requests(request: Request, call_next):
         % (request_id, request.url.path, response.status_code, latency_ms)
     )
     response.headers["X-Request-ID"] = request_id
+    endpoint_label = _METRICS_ENDPOINT_LABELS.get(request.url.path)
+    if endpoint_label:
+        REQUEST_LATENCY_SECONDS.labels(endpoint=endpoint_label).observe(latency_ms / 1000)
     return response
 
 
@@ -127,11 +153,13 @@ def _require_model_loaded() -> None:
         raise HTTPException(status_code=503, detail="Model is not loaded")
 
 
-def _predict_one(request: PredictionRequest, request_id: str) -> PredictionResponse:
+def _predict_one(request: PredictionRequest, request_id: str, endpoint_label: str = "single") -> PredictionResponse:
     df = pd.DataFrame([request.model_dump()])
     raw_pred = model_service.predict(df)[0]
     predicted = max(float(raw_pred), MIN_RETURNED_PREDICTION_S)
     info = model_service.info()
+    PREDICTIONS_TOTAL.labels(endpoint=endpoint_label).inc()
+    PREDICTED_TRAVEL_TIME_SECONDS.labels(endpoint=endpoint_label).observe(predicted)
     return PredictionResponse(
         predicted_travel_time_s=predicted,
         model_alias=info["alias"],
@@ -156,6 +184,11 @@ async def model_info():
     return model_service.info()
 
 
+@app.get("/metrics", include_in_schema=False)
+async def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/predict", response_model=PredictionResponse)
 async def predict(request: PredictionRequest, http_request: Request):
     _require_model_loaded()
@@ -167,5 +200,5 @@ async def predict(request: PredictionRequest, http_request: Request):
 async def predict_batch(batch: BatchRequest, http_request: Request):
     _require_model_loaded()
     request_id = getattr(http_request.state, "request_id", str(uuid.uuid4()))
-    predictions = [_predict_one(req, f"{request_id}-{i}") for i, req in enumerate(batch.requests)]
+    predictions = [_predict_one(req, f"{request_id}-{i}", endpoint_label="batch") for i, req in enumerate(batch.requests)]
     return BatchResponse(predictions=predictions)

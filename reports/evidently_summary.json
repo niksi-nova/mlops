@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-11-30T07:28:22.117930+00:00",
+  "reference": {
+    "split": "train",
+    "days": "1-61",
+    "n_rows": 50000
+  },
+  "n_features": 25,
+  "scenarios": [
+    {
+      "scenario": "clean",
+      "n_drifted_features": 0,
+      "share_drifted_features": 0.0
+    },
+    {
+      "scenario": "peak_traffic_surge",
+      "n_drifted_features": 13,
+      "share_drifted_features": 0.52
+    }
+  ]
+}

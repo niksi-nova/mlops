@@ -34,6 +34,74 @@ Reproduce the calculation with `uv run python -m src.monitoring.calibrate`. Scor
 
 Seven windows give a rough operating limit. They offer little information about the tails or seasonal patterns. Even the unperturbed monthly mean travel times change across the dataset (117.0, 118.2 and 121.7 s). The test-period baseline describes this retrospective demonstration. A live system needs a baseline frozen before monitoring starts, aligned predictions and delayed outcomes, and enough history to estimate its false-alarm rate.
 
+## Evidently cross-check
+
+[Evidently](https://www.evidentlyai.com/) 0.7's `DataDriftPreset` is an
+independent cross-check on our own PSI/KS/chi-square implementation above
+- a second, differently-implemented detector looking at the same data.
+Reproduce with:
+
+```sh
+uv run python -m scripts.run_evidently_report
+```
+
+(requires the `dev` dependency group - `uv sync` - not installed in the
+serving Docker image). It compares the same training-day-1-61 reference
+sample our own detector uses against two scenarios: the REAL,
+unperturbed `clean_test` scenario, and `peak_traffic_surge` window 4
+(test days 83-84, the first window our own detector alerts on), across
+all 25 model features. Results in `reports/evidently_summary.json`, full
+per-feature HTML reports in `reports/evidently_clean.html` and
+`reports/evidently_peak_traffic_surge.html`.
+
+| Scenario | Our detector | Evidently |
+| --- | --- | --- |
+| clean_test | OK (0 of 23 eligible features ALERT) | 0 of 25 features drifted (drifted share 0%) |
+| peak_traffic_surge, w4 (days 83-84) | ALERT (max PSI 0.652; 7 features flagged: `hour`, `minute_of_day`, `hour_sin`, `hour_cos`, `prev_bus_tt_s`, `prev3_median_tt_s`, `own_prev_segment_tt_s`) | 13 of 25 features drifted (drifted share 52%, above Evidently's default 50% dataset-drift threshold) |
+
+**The two detectors agree on which scenario drifts**: both say
+`clean_test` is clean and both say `peak_traffic_surge` window 4 has
+drifted, with no induced alerts outside the simulated scenario.
+
+**They disagree, honestly, on *which* features drive that drift.**
+Re-deriving Evidently's per-column verdicts from its report shows it
+flags mostly position/segment/historical-lookup columns (e.g. `route`,
+`segment_id`, `from_node`, `typical_segment_hour_s`, `headway_s`,
+`has_prev_bus`), while our detector flags the time-of-day and real-time
+columns the scenario actually perturbs (`hour*`, `prev_bus_tt_s`,
+`prev3_median_tt_s`, `own_prev_segment_tt_s`) - the two lists barely
+overlap. This is not a bug in either detector; it is a real difference in
+method:
+
+- **Different default tests per column.** Our detector always uses PSI
+  (numeric and categorical) plus KS (numeric only) against fixed
+  thresholds (`psi_alert: 0.25`, KS p<0.01 and statistic>=0.10) tuned by
+  the calibration above. Evidently's preset auto-selects a drift test
+  per column based on its type and cardinality (e.g. Wasserstein
+  distance or Jensen-Shannon for numeric columns, PSI or chi-square for
+  categorical ones), each with its own default threshold - it was never
+  tuned against this dataset's actual validation-period noise the way
+  ours was.
+- **Different drift-share semantics.** Evidently's scenario-level verdict
+  is "share of columns individually flagged drifted >= drift_share
+  (0.5)" - a column-counting rule. Ours escalates on the single worst
+  eligible feature's PSI, or on target/prediction PSI, or on MAE
+  degradation - a worst-case rule, not a count.
+- Two of our 25 features (`relative_weekday`, `te_vehicle`) are marked
+  `alerting_excluded` in our detector for reasons unrelated to drift (a
+  two-day window only sees part of the weekly cycle; `te_vehicle` uses a
+  different encoding at train vs. serve time). Evidently has no such
+  exclusion mechanism, so it evaluates all 25 columns - part of why its
+  count and ours are not directly comparable number-for-number.
+
+Both are useful: our detector is tuned to this problem's own noise floor
+(see the calibration section above) and drives the alert/retrain
+decision; Evidently is an untuned, independent second opinion that is
+useful precisely because it uses different defaults - agreement between
+the two on the scenario-level verdict is a stronger signal than either
+alone, and the feature-level disagreement is a reminder that "which
+feature drifted" is method-dependent, while "did something drift" is not.
+
 ## Observed replay
 
 All eight control windows were OK. The first alerts for peak traffic, road works and GPS outage occurred in w4 (days 83–84). Gradual drift first alerted in w6 (days 87–88). Road works produced an isolated alert, below the consecutive-window retraining rule.

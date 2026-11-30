@@ -1,0 +1,26 @@
+# Example Prometheus scrape config for the Delhi bus delay API's
+# GET /metrics endpoint. Not deployed anywhere by this repository - see
+# docs/monitoring_live.md for how to actually run Prometheus against it,
+# and why alerting/Grafana are still PLANNED (governance control G10 /
+# C-11, docs/governance.md).
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  - job_name: delhi-bus-delay-api
+    metrics_path: /metrics
+    static_configs:
+      # Local development: `uv run uvicorn src.api.main:app`
+      - targets: ["localhost:8000"]
+        labels:
+          environment: local
+
+    # For the deployed Render instance, Prometheus needs an HTTPS target
+    # instead of a bare host:port - see docs/monitoring_live.md for why
+    # this is commented out rather than enabled by default (no scrape
+    # job is currently running against it).
+    # - targets: ["delhi-bus-delay-api.onrender.com"]
+    #   scheme: https
+    #   labels:
+    #     environment: production

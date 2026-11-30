@@ -13,3 +13,4 @@ pydantic
 pyyaml
 wandb
 matplotlib
+prometheus-client

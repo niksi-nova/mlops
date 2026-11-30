@@ -508,7 +508,9 @@ platformdirs==4.12.3
     #   jupyter-core
     #   wandb
 prometheus-client==0.26.0
-    # via jupyter-server
+    # via
+    #   jupyter-server
+    #   transit-delay-mlops
 prompt-toolkit==3.0.53
     # via
     #   click-repl
