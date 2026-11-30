@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-27T17:48:21.115245+00:00",
+  "generated_at": "2026-11-30T07:37:52.620947+00:00",
   "controls": [
     {
       "id": "G01",
@@ -31,7 +31,7 @@
       "risk": "Exposed cloud credentials or API keys in repository",
       "evidence": ".gitignore and repository source files",
       "status": "PASS",
-      "detail": "Basic regex scan verified 77 text/source files clean; zero unredacted keys detected"
+      "detail": "Basic regex scan verified 90 text/source files clean; zero unredacted keys detected"
     },
     {
       "id": "G05",
@@ -39,7 +39,7 @@
       "risk": "Regression in model inference, data processing or API logic",
       "evidence": "tests/",
       "status": "PASS",
-      "detail": "24 test files present in tests/ directory"
+      "detail": "28 test files present in tests/ directory"
     },
     {
       "id": "G06",
@@ -77,9 +77,9 @@
       "id": "G10",
       "name": "Continuous automated drift monitoring",
       "risk": "Undetected traffic distribution shifts degrading live prediction accuracy",
-      "evidence": "docs/drift_monitoring.md",
+      "evidence": "docs/drift_monitoring.md, docs/monitoring_live.md",
       "status": "PLANNED",
-      "detail": "Continuous drift monitoring pipeline (Kolmogorov-Smirnov & Wasserstein drift tests) planned for deployment"
+      "detail": "The serving API's GET /metrics endpoint exists (prediction counts, latency, predicted travel_time_s, model_info - see docs/monitoring_live.md) and Evidently cross-checks our own drift detector (docs/drift_monitoring.md), but scheduled Prometheus scraping, alerting rules, and a deployed Grafana dashboard are still planned, not deployed."
     }
   ],
   "summary": {

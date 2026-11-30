@@ -363,9 +363,12 @@ def evaluate_controls(root: Path = PROJECT_ROOT) -> list[dict[str, str]]:
         "id": "G10",
         "name": "Continuous automated drift monitoring",
         "risk": "Undetected traffic distribution shifts degrading live prediction accuracy",
-        "evidence": "docs/drift_monitoring.md",
+        "evidence": "docs/drift_monitoring.md, docs/monitoring_live.md",
         "status": "PLANNED",
-        "detail": "Continuous drift monitoring pipeline (Kolmogorov-Smirnov & Wasserstein drift tests) planned for deployment",
+        "detail": "The serving API's GET /metrics endpoint exists (prediction counts, latency, predicted "
+                  "travel_time_s, model_info - see docs/monitoring_live.md) and Evidently cross-checks our "
+                  "own drift detector (docs/drift_monitoring.md), but scheduled Prometheus scraping, "
+                  "alerting rules, and a deployed Grafana dashboard are still planned, not deployed.",
     })
 
     return controls
