@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T08:59:31.174613+00:00",
+  "generated_at": "2026-11-30T07:37:52.620947+00:00",
   "controls": [
     {
       "id": "G01",
@@ -31,7 +31,7 @@
       "risk": "Exposed cloud credentials or API keys in repository",
       "evidence": ".gitignore and repository source files",
       "status": "PASS",
-      "detail": "Basic regex scan verified 94 text/source files clean; zero unredacted keys detected"
+      "detail": "Basic regex scan verified 90 text/source files clean; zero unredacted keys detected"
     },
     {
       "id": "G05",
@@ -39,7 +39,7 @@
       "risk": "Regression in model inference, data processing or API logic",
       "evidence": "tests/",
       "status": "PASS",
-      "detail": "29 test files present in tests/ directory"
+      "detail": "28 test files present in tests/ directory"
     },
     {
       "id": "G06",
@@ -80,18 +80,10 @@
       "evidence": "docs/drift_monitoring.md, docs/monitoring_live.md",
       "status": "PLANNED",
       "detail": "The serving API's GET /metrics endpoint exists (prediction counts, latency, predicted travel_time_s, model_info - see docs/monitoring_live.md) and Evidently cross-checks our own drift detector (docs/drift_monitoring.md), but scheduled Prometheus scraping, alerting rules, and a deployed Grafana dashboard are still planned, not deployed."
-    },
-    {
-      "id": "G11",
-      "name": "Live model explainability",
-      "risk": "Unexplainable predictions blocking incident review, audit, or rider trust",
-      "evidence": "src/api/explain_service.py, docs/explainability.md",
-      "status": "PASS",
-      "detail": "POST /explain returns per-request SHAP contributions for the served LightGBM model (see docs/explainability.md); not yet extended to non-tree model families."
     }
   ],
   "summary": {
-    "pass": 9,
+    "pass": 8,
     "fail": 0,
     "manual": 1,
     "planned": 1

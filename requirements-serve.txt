@@ -14,4 +14,3 @@ pyyaml
 wandb
 matplotlib
 prometheus-client
-shap
