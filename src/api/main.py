@@ -20,8 +20,15 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
+from src.api import explain_service
 from src.api.model_service import model_service
-from src.api.schemas import BatchRequest, BatchResponse, PredictionRequest, PredictionResponse
+from src.api.schemas import (
+    BatchRequest,
+    BatchResponse,
+    ExplainResponse,
+    PredictionRequest,
+    PredictionResponse,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -51,9 +58,10 @@ MODEL_INFO = Gauge(
     "model_info", "Currently loaded model (always 1; alias/version identify which)",
     ["model_alias", "model_version"],
 )
+EXPLANATIONS_TOTAL = Counter("explanations_total", "Total number of live SHAP explanations served")
 
-# Path -> the "single"/"batch" label used by all of the above.
-_METRICS_ENDPOINT_LABELS = {"/predict": "single", "/predict/batch": "batch"}
+# Path -> the "single"/"batch"/"explain" label used by request_latency_seconds.
+_METRICS_ENDPOINT_LABELS = {"/predict": "single", "/predict/batch": "batch", "/explain": "explain"}
 
 
 @asynccontextmanager
@@ -67,6 +75,10 @@ async def lifespan(app: FastAPI):
         logger.error(
             '{"event": "startup", "model_loaded": false, "load_error": "%s"}' % model_service.load_error
         )
+    # The SHAP explainer is built lazily, on the first /explain call (see
+    # src/api/explain_service.py) - building it (~10s) at startup instead
+    # would make every process start pay that cost even when /explain is
+    # never called, which matters a lot for short-lived test processes.
     yield
 
 
@@ -168,6 +180,34 @@ def _predict_one(request: PredictionRequest, request_id: str, endpoint_label: st
     )
 
 
+def _explain_one(request: PredictionRequest, request_id: str) -> ExplainResponse:
+    df = pd.DataFrame([request.model_dump()])
+    info = model_service.info()
+    raw_model = model_service.raw_model()
+    model_name = info["model_name"]
+    if not explain_service.is_supported(raw_model, model_name):
+        raise HTTPException(
+            status_code=501,
+            detail=(
+                f"Live explanations aren't supported for the currently-served model "
+                f"({model_name}); see docs/explainability.md."
+            ),
+        )
+    result = explain_service.explain_row(
+        raw_model, model_name, df, info["feature_columns"], info["categorical_features"]
+    )
+    predicted = max(result["predicted_travel_time_s"], MIN_RETURNED_PREDICTION_S)
+    EXPLANATIONS_TOTAL.inc()
+    return ExplainResponse(
+        predicted_travel_time_s=predicted,
+        base_value_s=result["base_value_s"],
+        contributions=result["contributions"],
+        model_alias=info["alias"],
+        model_version=info["version"],
+        request_id=request_id,
+    )
+
+
 @app.get("/health")
 async def health():
     if not model_service.is_loaded:
@@ -194,6 +234,13 @@ async def predict(request: PredictionRequest, http_request: Request):
     _require_model_loaded()
     request_id = getattr(http_request.state, "request_id", str(uuid.uuid4()))
     return _predict_one(request, request_id)
+
+
+@app.post("/explain", response_model=ExplainResponse)
+async def explain(request: PredictionRequest, http_request: Request):
+    _require_model_loaded()
+    request_id = getattr(http_request.state, "request_id", str(uuid.uuid4()))
+    return _explain_one(request, request_id)
 
 
 @app.post("/predict/batch", response_model=BatchResponse)

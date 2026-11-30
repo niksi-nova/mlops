@@ -28,6 +28,7 @@ The app loads the model once at startup via `src.models.registry.load_model()`.
 - `GET /model-info` — registry alias, version, model name, git commit, and the 25 feature columns in the exact order the model expects. 503 if not loaded.
 - `POST /predict` — one segment's 25 features in, one prediction out.
 - `POST /predict/batch` — up to 500 requests in one call.
+- `POST /explain` — one segment's 25 features in, the prediction plus a live per-feature SHAP breakdown out (see [`docs/explainability.md`](explainability.md)). 501 if the served model isn't a supported tree ensemble.
 
 Interactive docs: `http://127.0.0.1:8000/docs`.
 
